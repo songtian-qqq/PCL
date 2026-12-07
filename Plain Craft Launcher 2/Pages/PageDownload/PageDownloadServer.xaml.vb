@@ -59,11 +59,11 @@ Public Class PageDownloadServer
         End Try
     End Sub
 
-    Private Sub BtnBack_Click(sender As Object, e As RoutedEventArgs)
+    Private Sub BtnBack_Click(sender As Object, e As EventArgs)
         If FrmDownloadLeft IsNot Nothing Then FrmDownloadLeft.PageChange(FormMain.PageSubType.DownloadInstall)
     End Sub
 
-    Private Sub BtnStart_Click(sender As Object, e As RoutedEventArgs)
+    Private Sub BtnStart_Click(sender As Object, e As MouseButtonEventArgs)
         Try
             If McInstanceLock.IsAnyLocked OrElse HasDownloadingTask() Then
                 Hint("请在其他任务完成后，再下载服务端！", HintType.Red)
