@@ -111,6 +111,14 @@ Public Class PageSelectLeft
             FrmSelectLeft.PanList.Children.Add(ItemInstall)
             AddHandler ItemInstall.Click, AddressOf ModpackInstall
 
+            '服务端按钮
+            Dim ItemServer As New MyListItem With {.IsScaleAnimationEnabled = False, .Type = MyListItem.CheckType.Clickable, .Title = "下载服务端", .Height = 34,
+                .ToolTip = "下载原版或 Paper 服务端，并将其加入版本列表以便启动",
+                .LogoScale = 1,
+                .Logo = Logo.IconButtonServer}
+            FrmSelectLeft.PanList.Children.Add(ItemServer)
+            AddHandler ItemServer.Click, AddressOf DownloadServer_Click
+
             '边距
             FrmSelectLeft.PanList.Children.Add(New FrameworkElement With {.Height = 10, .IsHitTestVisible = False})
 
@@ -247,6 +255,10 @@ Public Class PageSelectLeft
         End Sub)
     End Sub
 
+    '下载服务端
+    Public Sub DownloadServer_Click()
+        McServerDownloadUI()
+    End Sub
     '创建文件夹
     Public Sub Create_Click()
         '下载或版本修改期间禁止更改游戏文件夹
@@ -359,7 +371,6 @@ Public Class PageSelectLeft
         RefreshCurrent(McFolderSelected)
     End Sub
     Public Shared Sub RefreshCurrent(Folder As String)
-        Hint("正在刷新……", Log:=False)
         WriteIni(Folder & "PCL.ini", "InstanceCache", "") '删除缓存以强制要求下一次加载时更新列表
         If PathUtils.IsSame(Folder, McFolderSelected) Then LoaderFolderRun(McInstanceListLoader, McFolderSelected, LoaderFolderRunType.ForceRun, MaxDepth:=1, ExtraPath:="versions\")
     End Sub

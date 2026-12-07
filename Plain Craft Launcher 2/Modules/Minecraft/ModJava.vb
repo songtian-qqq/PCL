@@ -139,6 +139,20 @@ Public Module ModJava
 
         '----------------------------------- 从 Minecraft 版本信息获取需求 -----------------------------------
 
+        '服务端实例
+        If Instance.IsServer Then
+            Dim Vanilla = Instance.Version.Vanilla
+            If Vanilla >= New Version(20, 0, 5) Then
+                Return (ValueRange(Of Version).AtLeast(New Version(21, 0)), Nothing)
+            ElseIf Vanilla.Major >= 18 Then
+                Return (ValueRange(Of Version).AtLeast(New Version(17, 0)), Nothing)
+            ElseIf Vanilla.Major >= 17 Then
+                Return (ValueRange(Of Version).AtLeast(New Version(16, 0)), Nothing)
+            Else
+                Return (ValueRange(Of Version).AtLeast(New Version(8, 0)), Nothing)
+            End If
+        End If
+
         Dim JavaRange = ValueRange(Of Version).All()
         Dim AddConstraint =
         Sub(Constraint As ValueRange(Of Version))

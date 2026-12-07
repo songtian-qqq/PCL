@@ -228,6 +228,7 @@ Public Module ModMinecraft
             NeoForge
             LiteLoader
             Fabric
+            Server
         End Enum
 
         ''' <summary>
@@ -239,6 +240,7 @@ Public Module ModMinecraft
         ''' </summary>
         Public ReadOnly Property PathIndie As String
             Get
+                If IsServer Then Return PathVersion
                 If Not Settings.HasSaved("VersionArgumentIndieV2", Instance:=Me) Then
                     If Not IsLoaded Then Load()
                     '决定该版本是否应该被隔离
@@ -290,6 +292,32 @@ Public Module ModMinecraft
         Private _Name As String = Nothing
 
         ''' <summary>
+        ''' 该版本是否为一个服务端实例。
+        ''' </summary>
+        Public ReadOnly Property IsServer As Boolean
+            Get
+                If _IsServer Is Nothing Then _IsServer = FileUtils.Exists(PathVersion & "PCL\Server.json")
+                Return _IsServer.Value
+            End Get
+        End Property
+        Private _IsServer As Boolean? = Nothing
+
+        ''' <summary>
+        ''' 服务端实例的详细信息。
+        ''' </summary>
+        Public ReadOnly Property ServerInfo As McServerInfo
+            Get
+                If _ServerInfo Is Nothing Then _ServerInfo = McServerInfo.FromJson(FileUtils.ReadAsJson(PathVersion & "PCL\Server.json"))
+                Return _ServerInfo
+            End Get
+        End Property
+        Private _ServerInfo As McServerInfo = Nothing
+        Public Sub RefreshServerInfo()
+            _ServerInfo = Nothing
+            RefreshInfo()
+        End Sub
+
+        ''' <summary>
         ''' 显示的描述文本。
         ''' </summary>
         Public Info As String = "该版本未被加载，请向作者反馈此问题"
@@ -325,6 +353,10 @@ Public Module ModMinecraft
         Public Property Version As McVersion
             Get
                 If _Version IsNot Nothing Then Return _Version
+                If IsServer Then
+                    _Version = New McVersion(ServerInfo.VanillaName)
+                    Return _Version
+                End If
                 Try
                     Dim Result = New McVersion(Name, JsonObject, JsonVersion)
                     _Version = Result
@@ -585,6 +617,20 @@ Recheck:
                 Info = "未找到版本 " & Name
                 Return False
             End If
+            '检查服务端
+            If IsServer Then
+                Try
+                    Dim Server = ServerInfo
+                    If String.IsNullOrWhiteSpace(Server.VanillaName) Then Throw New Exception("服务端配置文件中没有 Minecraft 版本信息")
+                    If Not FileUtils.Exists(PathVersion & Server.Jar) Then Throw New Exception("缺少服务端 JAR 文件：" & Server.Jar)
+                Catch ex As Exception
+                    State = McInstanceState.Error
+                    Info = ex.Message
+                    Return False
+                End Try
+                State = McInstanceState.Server
+                Return True
+            End If
             '确认 Json 可用性
             Try
                 If JsonObject("mainClass") Is Nothing Then Throw New Exception("版本 JSON 中没有 mainClass 项！") '这里也会触发 JsonObject 的 Get 事件
@@ -631,6 +677,20 @@ Recheck:
             Try
                 '检查版本，若出错则跳过数据确定阶段
                 If Not Check() Then GoTo ExitDataLoad
+                If IsServer Then
+                    State = McInstanceState.Server
+                    Logo = McServerLogoGet()
+                    RefreshInfo()
+                    IsStar = ReadIni(PathVersion & "PCL\Setup.ini", "IsStar", False)
+                    DisplayType = ReadIni(PathVersion & "PCL\Setup.ini", "DisplayType", McInstanceCardType.Auto)
+                    If DirectoryUtils.Exists(PathVersion) Then
+                        WriteIni(PathVersion & "PCL\Setup.ini", "State", State)
+                        WriteIni(PathVersion & "PCL\Setup.ini", "Info", Info)
+                        WriteIni(PathVersion & "PCL\Setup.ini", "Logo", Logo)
+                    End If
+                    IsLoaded = True
+                    Return Me
+                End If
 #Region "确定版本分类"
                 Select Case Version.VanillaName '在获取 Version.Original 对象时会完成它的加载
                     Case "Unknown"
@@ -741,6 +801,8 @@ ExitDataLoad:
             Dim CustomInfo As String = ReadIni(PathVersion & "PCL\Setup.ini", "CustomInfo")
             If CustomInfo <> "" Then
                 Info = CustomInfo
+            ElseIf IsServer Then
+                Info = ServerInfo.DisplayName()
             Else
                 Info = VersionDisplayName()
                 If State = McInstanceState.Fool Then
@@ -784,6 +846,8 @@ ExitDataLoad:
                     Info = "远古版本"
                 Case McInstanceState.Fool
                     Info = "愚人节版本 " & Version.VanillaName
+                Case McInstanceState.Server
+                    Return ServerInfo.DisplayName()
                 Case McInstanceState.Error
                     Return Me.Info '已有错误信息
                 Case Else
@@ -827,6 +891,16 @@ ExitDataLoad:
             Dim OldName = Name
             Dim OldPath = PathVersion
             Dim NewPath = PathUtils.AddSlashSuffix(Path.Combine(PathUtils.RemoveLastPart(OldPath), NewName))
+            If IsServer Then
+                Config.Save()
+                ResetSettingsCache()
+                DirectoryUtils.Move(OldPath, NewPath)
+                If FileUtils.Exists(NewPath & "PCL\Setup.ini") Then
+                    FileUtils.Write(NewPath & "PCL\Setup.ini", FileUtils.ReadAsString(NewPath & "PCL\Setup.ini").Replace(OldPath, NewPath))
+                End If
+                If ReadIni(McFolderSelected & "PCL.ini", "Version") = OldName Then WriteIni(McFolderSelected & "PCL.ini", "Version", NewName)
+                Return New McInstance(NewPath).Load()
+            End If
             '重新读取版本 JSON 信息，避免 JsonObject 中已被合并的项被重新存储
             Dim JsonObject As JObject
             Dim OldJsonPath = GetJsonPath()
@@ -1200,6 +1274,7 @@ OnLoaded:
             If InstanceStar.Any Then InstanceListOriginal.Add(McInstanceCardType.Star, InstanceStar)
 
             '预先筛选出愚人节和错误的版本
+            McInstanceFilter(InstanceList, InstanceListOriginal, {McInstance.McInstanceState.Server}, McInstanceCardType.Server)
             McInstanceFilter(InstanceList, InstanceListOriginal, {McInstance.McInstanceState.Error}, McInstanceCardType.Error)
             McInstanceFilter(InstanceList, InstanceListOriginal, {McInstance.McInstanceState.Fool}, McInstanceCardType.Fool)
 
@@ -1288,13 +1363,13 @@ OnLoaded:
 
         '卡片排序
         Dim SortedInstanceList As New Dictionary(Of McInstanceCardType, List(Of McInstance))
-        For Each SortRule As String In {McInstanceCardType.Star, McInstanceCardType.API, McInstanceCardType.OriginalLike, McInstanceCardType.Rubbish, McInstanceCardType.Fool, McInstanceCardType.Error, McInstanceCardType.Hidden}
+        For Each SortRule As String In {McInstanceCardType.Star, McInstanceCardType.Server, McInstanceCardType.API, McInstanceCardType.OriginalLike, McInstanceCardType.Rubbish, McInstanceCardType.Fool, McInstanceCardType.Error, McInstanceCardType.Hidden}
             If Results.ContainsKey(SortRule) Then SortedInstanceList.Add(SortRule, Results(SortRule))
         Next
         Results = SortedInstanceList
 
         '版本排序
-        For Each CardType In {McInstanceCardType.Star, McInstanceCardType.API, McInstanceCardType.OriginalLike, McInstanceCardType.Rubbish, McInstanceCardType.Fool}
+        For Each CardType In {McInstanceCardType.Star, McInstanceCardType.Server, McInstanceCardType.API, McInstanceCardType.OriginalLike, McInstanceCardType.Rubbish, McInstanceCardType.Fool}
             If Not Results.ContainsKey(CardType) Then Continue For
             Dim GetComponentCode =
             Function(Instance As McInstance) As Integer
@@ -1371,6 +1446,7 @@ OnLoaded:
         Rubbish = 4
         Fool = 5
         [Error] = 6
+        Server = 7
     End Enum
 
 #End Region

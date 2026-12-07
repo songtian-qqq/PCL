@@ -69,6 +69,8 @@ Public Class PageSelectRight
                         CardName = "收藏夹"
                     Case McInstanceCardType.Fool
                         CardName = "愚人节版本"
+                    Case McInstanceCardType.Server
+                        CardName = "服务端"
                     Case Else
                         Throw New ArgumentException("未知的卡片种类（" & Card.Key & "）")
                 End Select
@@ -140,6 +142,17 @@ Public Class PageSelectRight
         Dim BtnDel As New MyIconButton With {.LogoScale = 1.1, .Logo = Logo.IconButtonDelete}
         BtnDel.ToolTip = "删除"
         AddHandler BtnDel.Click, Sub() DeleteInstance(sender, Instance)
+        If Instance.IsServer Then
+            Dim BtnUpdate As New MyIconButton With {.LogoScale = 1.1, .Logo = Logo.IconButtonRefresh}
+            BtnUpdate.ToolTip = "检查更新"
+            AddHandler BtnUpdate.Click, Sub() McServerUpdateStart(Instance)
+            Dim BtnOpen As New MyIconButton With {.LogoScale = 1.15, .Logo = Logo.IconButtonOpen}
+            BtnOpen.ToolTip = "打开服务端文件夹"
+            AddHandler BtnOpen.Click, Sub() OpenExplorer(Instance.PathVersion)
+            AddHandler sender.MouseRightButtonUp, Sub() OpenExplorer(Instance.PathVersion)
+            sender.Buttons = {BtnStar, BtnDel, BtnUpdate, BtnOpen}
+            Return
+        End If
         If Instance.State <> McInstance.McInstanceState.Error Then
             Dim BtnCont As New MyIconButton With {.LogoScale = 1.1, .Logo = Logo.IconButtonSetup}
             BtnCont.ToolTip = "设置"
@@ -193,6 +206,10 @@ Public Class PageSelectRight
         Try
             If McInstanceLock.IsLocked(Instance) Then
                 Hint("该版本正在被修改，请稍后再删除！", HintType.Red)
+                Return
+            End If
+            If Instance.IsServer AndAlso McServerProcess IsNot Nothing AndAlso Not McServerProcess.HasExited Then
+                Hint("请先关闭服务端的控制台窗口，再将其删除！", HintType.Red)
                 Return
             End If
             Dim IsShiftPressed As Boolean = My.Computer.Keyboard.ShiftKeyDown

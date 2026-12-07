@@ -36,6 +36,11 @@ Public Module ModLaunch
             Hint("已有游戏正在启动中！", HintType.Red)
             Return False
         End If
+        Dim LaunchInstance As McInstance = If(CurrentLaunchOptions.Instance, McInstanceSelected)
+        If LaunchInstance IsNot Nothing AndAlso LaunchInstance.IsServer Then
+            McServerLaunchStart(LaunchInstance)
+            Return True
+        End If
         '强制切换需要启动的版本
         If CurrentLaunchOptions.Instance IsNot Nothing AndAlso McInstanceSelected <> CurrentLaunchOptions.Instance Then
             McLaunchLog("在启动前切换到版本 " & CurrentLaunchOptions.Instance.Name)

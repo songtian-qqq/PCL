@@ -624,7 +624,9 @@ Finish:
             FrmMain.BtnExtraApril.ShowRefresh()
         End If
         '实际的启动
-        If BtnLaunch.Text = "启动游戏" Then
+        If BtnLaunch.Text = "启动服务端" Then
+            McServerLaunchStart(McInstanceSelected)
+        ElseIf BtnLaunch.Text = "启动游戏" Then
             McLaunchStart()
         ElseIf BtnLaunch.Text = "下载游戏" Then
             FrmMain.PageChange(FormMain.PageType.Download, FormMain.PageSubType.DownloadInstall)
@@ -678,7 +680,7 @@ Finish:
                 FrmLaunchLeft.BtnMore.Visibility = Visibility.Collapsed
             Case 3
                 Logger.Info($"启动按钮：Minecraft 版本：{McInstanceSelected.PathVersion}")
-                FrmLaunchLeft.BtnLaunch.Text = "启动游戏"
+                FrmLaunchLeft.BtnLaunch.Text = If(McInstanceSelected.IsServer, "启动服务端", "启动游戏")
                 FrmLaunchLeft.BtnVersion.IsEnabled = True
                 FrmLaunchLeft.BtnLaunch.IsEnabled = True
                 FrmLaunchLeft.LabVersion.Text = McInstanceSelected.Name
@@ -712,6 +714,10 @@ ExitRefresh:
         If McLaunchLoader.State = LoadState.Loading Then Return
         If McInstanceLock.IsLocked(McInstanceSelected) Then
             Hint("该版本正在被修改，暂时无法进入版本设置！", HintType.Red)
+            Return
+        End If
+        If McInstanceSelected.IsServer Then
+            OpenExplorer(McInstanceSelected.PathVersion)
             Return
         End If
         McInstanceSelected.Load()

@@ -145,68 +145,19 @@ Public Module ModDownloadLib
             Version = sender.Parent.Parent
         End If
         Try
-            Dim Id = Version.Title
-            Dim JsonUrl = Version.Tag("url").ToString
-            Dim VersionFolder As String = Dialogs.SelectFolder("选择目标文件夹", False).FirstOrDefault
-            If VersionFolder Is Nothing Then Return
-            VersionFolder = VersionFolder & Id & "\"
-
-            '重复任务检查
+            Dim Id As String = Version.Title.ToString()
+            Dim InstanceName As String = Id & "-Vanilla"
+            Dim VersionFolder As String = McFolderSelected & "versions\" & InstanceName & "\"
             For Each OngoingLoader In LoaderTaskbar.ToList()
-                If OngoingLoader.Name <> $"Minecraft {Id} 服务端下载" Then Continue For
+                If Not OngoingLoader.Name.Contains("Minecraft " & Id & " 服务端") Then Continue For
                 Hint("该服务端正在下载中！", HintType.Red)
                 Return
             Next
-
-            Dim Loaders As New List(Of LoaderBase)
-            '下载版本 JSON 文件
-            Loaders.Add(New LoaderDownload("下载版本 JSON 文件", New List(Of NetFile) From {
-                New NetFile(DlSourceLauncherOrMetaGet(JsonUrl), VersionFolder & Id & ".json", New FileChecker With {.IsJson = True})
-            }) With {.ProgressWeight = 2})
-            '构建服务端
-            Loaders.Add(New LoaderTask(Of String, List(Of NetFile))("构建服务端",
-            Sub(Task As LoaderTask(Of String, List(Of NetFile)))
-                '分析服务端 JAR 文件下载地址
-                Dim Instance As New McInstance(VersionFolder)
-                If Instance.JsonObject("downloads") Is Nothing OrElse Instance.JsonObject("downloads")("server") Is Nothing OrElse Instance.JsonObject("downloads")("server")("url") Is Nothing Then
-                    FileUtils.Delete(VersionFolder & Id & ".json")
-                    If Not DirectoryUtils.GetInfo(VersionFolder).GetFileSystemInfos.Any() Then DirectoryUtils.Delete(VersionFolder)
-                    Task.Output = New List(Of NetFile)
-                    Hint($"Mojang 没有给 Minecraft {Id} 提供官方服务端下载，没法下，撤退！", HintType.Red)
-                    Thread.Sleep(2000) '等玩家把上一个提示看完
-                    Task.Cancel()
-                    Return
-                End If
-                Dim JarUrl As String = Instance.JsonObject("downloads")("server")("url")
-                Dim Checker As New FileChecker With {.MinSize = 1024, .ActualSize = If(Instance.JsonObject("downloads")("server")("size"), -1), .Hash = Instance.JsonObject("downloads")("server")("sha1")}
-                Task.Output = New List(Of NetFile) From {New NetFile(DlSourceLauncherOrMetaGet(JarUrl), VersionFolder & Id & "-server.jar", Checker)}
-                '添加启动脚本
-                Dim Bat As String =
-$"@echo off
-title {Id} 原版服务端
-echo 如果服务端立即停止，请右键编辑该脚本，将下一行开头的 java 替换为适合该 Minecraft 版本的完整 java.exe 的路径。
-echo 你可以在 PCL 的 [设置 → 启动选项] 中查看已安装的 java，所需的 java.exe 一般在其中的 bin 文件夹下。
-echo ------------------------------
-echo 如果提示 ""You need to agree to the EULA in order to run the server""，请打开 eula.txt，按说明阅读并同意 Minecraft EULA 后，将该文件最后一行中的 eula=false 改为 eula=true。
-echo ------------------------------
-""java"" -server -XX:+UseG1GC -Xmx6144M -Xms1024M -jar {Id}-server.jar nogui
-echo ----------------------
-echo 服务端已停止。
-pause"
-                FileUtils.Write(VersionFolder & "Launch Server.bat", Bat,
-                        encoding:=If(Encoding.Default.Equals(Encoding.UTF8), Encoding.UTF8, Encoding.GetEncoding("GB18030")))
-                '删除版本 JSON
-                FileUtils.Delete(VersionFolder & Id & ".json")
-            End Sub) With {.ProgressWeight = 0.5, .Show = False})
-            '下载服务端文件
-            Loaders.Add(New LoaderDownload("下载服务端文件", New List(Of NetFile)) With {.ProgressWeight = 5})
-
-            '启动
-            Dim Loader As New LoaderCombo(Of String)("Minecraft " & Id & " 服务端下载", Loaders) With {.OnStateChanged = AddressOf LoaderStateChangedHintOnly}
-            Loader.Start(Id)
-            LoaderTaskbarAdd(Loader)
-            FrmMain.BtnExtraDownload.ShowRefresh()
-            FrmMain.BtnExtraDownload.Ribble()
+            If DirectoryUtils.Exists(VersionFolder) Then
+                Hint("服务端 " & InstanceName & " 已存在！", HintType.Red)
+                Return
+            End If
+            McServerInstallStart(VersionFolder, McServerType.Vanilla, Id)
         Catch ex As Exception
             Logger.Error(ex, "开始 Minecraft 服务端下载失败")
         End Try
