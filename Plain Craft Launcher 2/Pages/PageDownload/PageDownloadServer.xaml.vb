@@ -9,8 +9,6 @@ Public Class PageDownloadServer
 
     Public Sub New()
         InitializeComponent()
-        AddHandler ItemVanilla.Check, AddressOf Item_Check
-        AddHandler ItemPaper.Check, AddressOf Item_Check
     End Sub
 
     Private Sub PageLoaded(sender As Object, e As RoutedEventArgs) Handles Me.Loaded
@@ -49,15 +47,6 @@ Public Class PageDownloadServer
         End Try
         Return "1.21.4"
     End Function
-
-    Private Sub Item_Check(sender As Object, e As RouteEventArgs)
-        Try
-            If sender Is ItemVanilla AndAlso ItemVanilla.Checked Then ItemPaper.SetChecked(False, False, True)
-            If sender Is ItemPaper AndAlso ItemPaper.Checked Then ItemVanilla.SetChecked(False, False, True)
-        Catch ex As Exception
-            Logger.Warn(ex, "切换服务端类型失败")
-        End Try
-    End Sub
 
     Private Sub BtnBack_Click(sender As Object, e As EventArgs)
         If FrmDownloadLeft IsNot Nothing Then FrmDownloadLeft.PageChange(FormMain.PageSubType.DownloadInstall)

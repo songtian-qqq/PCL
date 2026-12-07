@@ -22,14 +22,18 @@
 
                         <TextBlock Text="选择服务端加载器" Margin="5,0,0,8" FontSize="12" Opacity="0.6" />
 
-                        <local:MyCard Height="58" Margin="0,0,0,8" UseAnimation="False">
-                            <local:MyListItem x:Name="ItemVanilla" Type="RadioBox" IsScaleAnimationEnabled="False"
-                                              Height="58" Title="原版（Vanilla）" Info="官方服务端，不支持插件" />
-                        </local:MyCard>
-                        <local:MyCard Height="58" Margin="0,0,0,8" UseAnimation="False">
-                            <local:MyListItem x:Name="ItemPaper" Type="RadioBox" IsScaleAnimationEnabled="False"
-                                              Height="58" Title="Paper（支持插件）" Info="高性能服务端，支持 Bukkit 插件" />
-                        </local:MyCard>
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <local:MyCard Grid.Row="0" Height="58" Margin="0,0,0,8" UseAnimation="False" />
+                            <local:MyCard Grid.Row="1" Height="58" Margin="0,0,0,8" UseAnimation="False" />
+                            <local:MyListItem Grid.Row="0" x:Name="ItemVanilla" Type="RadioBox" IsScaleAnimationEnabled="False"
+                                              Height="58" Margin="0,0,0,8" Title="原版（Vanilla）" Info="官方服务端，不支持插件" />
+                            <local:MyListItem Grid.Row="1" x:Name="ItemPaper" Type="RadioBox" IsScaleAnimationEnabled="False"
+                                              Height="58" Margin="0,0,0,8" Title="Paper（支持插件）" Info="高性能服务端，支持 Bukkit 插件" />
+                        </Grid>
 
                     </StackPanel>
                 </Grid>
