@@ -259,7 +259,7 @@ Public Module ModServer
                 Catch ex As Exception
                     Logger.Error(ex, "检查服务端更新失败", LogBehavior.Toast)
                 End Try
-            End Sub, "Server Update Check")
+            End Sub)
         Catch ex As Exception
             Logger.Error(ex, "更新服务端失败", LogBehavior.Toast)
         End Try
@@ -371,7 +371,7 @@ Public Module ModServer
                 Catch ex As Exception
                     Logger.Error(ex, "启动服务端失败", LogBehavior.Toast)
                 End Try
-            End Sub, "Server Launch")
+            End Sub)
         Catch ex As Exception
             Logger.Error(ex, "启动服务端失败", LogBehavior.Toast)
         End Try
