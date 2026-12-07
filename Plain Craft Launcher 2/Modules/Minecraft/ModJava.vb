@@ -142,7 +142,9 @@ Public Module ModJava
         '服务端实例
         If Instance.IsServer Then
             Dim Vanilla = Instance.Version.Vanilla
-            If Vanilla >= New Version(20, 0, 5) Then
+            If Vanilla >= New Version(26, 1) Then
+                Return (ValueRange(Of Version).AtLeast(New Version(25, 0)), Nothing)
+            ElseIf Vanilla >= New Version(20, 0, 5) Then
                 Return (ValueRange(Of Version).AtLeast(New Version(21, 0)), Nothing)
             ElseIf Vanilla.Major >= 18 Then
                 Return (ValueRange(Of Version).AtLeast(New Version(17, 0)), Nothing)
