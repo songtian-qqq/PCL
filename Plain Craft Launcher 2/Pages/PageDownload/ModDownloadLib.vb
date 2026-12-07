@@ -146,7 +146,8 @@ Public Module ModDownloadLib
         End If
         Try
             Dim Id As String = Version.Title.ToString()
-            McServerDownloadUI(Id)
+            If FrmDownloadLeft Is Nothing Then FrmDownloadLeft = New PageDownloadLeft
+            FrmDownloadLeft.ShowServerSelect(Id)
         Catch ex As Exception
             Logger.Error(ex, "开始 Minecraft 服务端下载失败")
         End Try

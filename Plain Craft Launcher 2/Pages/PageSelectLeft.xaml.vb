@@ -257,7 +257,7 @@ Public Class PageSelectLeft
 
     '下载服务端
     Public Sub DownloadServer_Click()
-        McServerDownloadUI()
+        FrmMain.PageChange(FormMain.PageType.Download, FormMain.PageSubType.DownloadServer)
     End Sub
     '创建文件夹
     Public Sub Create_Click()
