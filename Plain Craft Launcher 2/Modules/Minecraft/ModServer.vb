@@ -137,7 +137,7 @@ Public Module ModServer
 
 #Region "下载与安装"
 
-    Public Sub McServerDownloadUI()
+    Public Sub McServerDownloadUI(Optional PresetVersion As String = "", Optional PresetName As String = "")
         Try
             If McInstanceLock.IsAnyLocked OrElse HasDownloadingTask() Then
                 Hint("请在其他任务完成后，再下载服务端！", HintType.Red)
@@ -149,20 +149,23 @@ Public Module ModServer
             }, "选择服务端类型")
             If TypeChoice Is Nothing Then Return
             Dim ServerType As McServerType = If(TypeChoice = 1, McServerType.Paper, McServerType.Vanilla)
-            Dim DefaultVersion As String = ""
-            Try
-                If DlClientListLoader.State = LoadState.Finished Then DefaultVersion = DlClientListLoader.Output.Value("latest")("release").ToString()
-            Catch ex As Exception
-                Logger.Warn(ex, "获取默认 Minecraft 版本失败")
-            End Try
+            Dim DefaultVersion As String = If(PresetVersion, "")
+            If String.IsNullOrWhiteSpace(DefaultVersion) Then
+                Try
+                    If DlClientListLoader.State = LoadState.Finished Then DefaultVersion = DlClientListLoader.Output.Value("latest")("release").ToString()
+                Catch ex As Exception
+                    Logger.Warn(ex, "获取默认 Minecraft 版本失败")
+                End Try
+            End If
             If String.IsNullOrWhiteSpace(DefaultVersion) Then DefaultVersion = "1.21.4"
             Dim VanillaName As String = MyMsgBoxInput("输入 Minecraft 版本",
                 "将下载对应版本的" & If(ServerType = McServerType.Paper, " Paper ", "原版") & "服务端，例如 1.21.4。", DefaultVersion,
                 New ObjectModel.Collection(Of Validate) From {New ValidateNullOrWhiteSpace})
             If String.IsNullOrWhiteSpace(VanillaName) Then Return
             VanillaName = VanillaName.Trim()
+            Dim DefaultName As String = If(String.IsNullOrWhiteSpace(PresetName), VanillaName & If(ServerType = McServerType.Paper, "-Paper", "-Vanilla"), PresetName)
             Dim InstanceName As String = MyMsgBoxInput("输入服务端名称",
-                "名称同时用作版本文件夹名，不能与已有版本重复。", VanillaName & If(ServerType = McServerType.Paper, "-Paper", "-Vanilla"),
+                "名称同时用作版本文件夹名，不能与已有版本重复。", DefaultName,
                 New ObjectModel.Collection(Of Validate) From {New ValidateNullOrWhiteSpace, New ValidateLength(1, 30), New ValidateExcept({">", "<", "|", "\", "/", ":", "*", "?", """"})})
             If String.IsNullOrWhiteSpace(InstanceName) Then Return
             InstanceName = InstanceName.Trim()

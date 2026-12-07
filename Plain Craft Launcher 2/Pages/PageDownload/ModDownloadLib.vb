@@ -146,18 +146,7 @@ Public Module ModDownloadLib
         End If
         Try
             Dim Id As String = Version.Title.ToString()
-            Dim InstanceName As String = Id & "-Vanilla"
-            Dim VersionFolder As String = McFolderSelected & "versions\" & InstanceName & "\"
-            For Each OngoingLoader In LoaderTaskbar.ToList()
-                If Not OngoingLoader.Name.Contains("Minecraft " & Id & " 服务端") Then Continue For
-                Hint("该服务端正在下载中！", HintType.Red)
-                Return
-            Next
-            If DirectoryUtils.Exists(VersionFolder) Then
-                Hint("服务端 " & InstanceName & " 已存在！", HintType.Red)
-                Return
-            End If
-            McServerInstallStart(VersionFolder, McServerType.Vanilla, Id)
+            McServerDownloadUI(Id)
         Catch ex As Exception
             Logger.Error(ex, "开始 Minecraft 服务端下载失败")
         End Try
