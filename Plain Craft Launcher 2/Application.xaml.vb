@@ -151,6 +151,10 @@ RetryCacheCheck:
     Private Shared Sub WaitingMutex(e As StartupEventArgs)
         If BuildType = BuildTypes.Debug Then Return
         Try
+            If Settings.Get(Of Boolean)("UiAllowMultiInstance") Then Return
+        Catch
+        End Try
+        Try
             Dim MutexCreatedNew As Boolean
             PclMutex = New Mutex(True, "PCL_SingletonMutex", MutexCreatedNew)
             If MutexCreatedNew Then Return

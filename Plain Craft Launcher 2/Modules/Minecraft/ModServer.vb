@@ -663,11 +663,16 @@ Public Module ModServer
                     McServerProcess = StartProcess(StartInfo)
                     Hint("服务端 " & Instance.Name & " 已启动！", HintType.Green)
                     Logger.Info($"已启动服务端进程：{BatPath}")
+                    If Settings.Get(Of Boolean)("VersionServerP2P", Instance:=Instance) Then
+                        ModTunnel.StartTunnel(ModTunnel.GetServerPort(Instance),
+                            Settings.Get(Of String)("VersionServerP2PRelay", Instance:=Instance), True)
+                    End If
                     Try
                         McServerProcess.WaitForExit()
                     Catch ex As Exception
                         Logger.Warn(ex, "等待服务端进程退出失败")
                     Finally
+                        ModTunnel.StopTunnel()
                         McServerProcess = Nothing
                         Hint("服务端 " & Instance.Name & " 已停止。", HintType.Blue)
                     End Try
@@ -682,6 +687,7 @@ Public Module ModServer
 
     Public Sub McServerStop()
         Try
+            ModTunnel.StopTunnel()
             If McServerProcess Is Nothing OrElse McServerProcess.HasExited Then Return
             McServerProcess.Kill()
         Catch ex As Exception

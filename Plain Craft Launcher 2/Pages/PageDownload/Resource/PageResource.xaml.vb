@@ -75,11 +75,14 @@ Public Class PageResource
 
     '在点击 MyResourceItem 时会获取 Loader 的输入，以使资源详情页面可以应用相同的筛选项
     Public Loader As LoaderTask(Of ResourceSearcher.SearchRequest, Integer) = ResourceSearcher.GetLoader(AddressOf LoaderInput)
+    Private IsFilterUpdating As Boolean = False
 
     Private Sub PageResource_Loaded(sender As Object, e As EventArgs) Handles Me.Loaded
         Static IsFirstLoaded As Boolean = False
+        UpdateSearchLoaderVisibility()
         '不知道从 Initialized 改成 Loaded 会不会有问题，但用 Initialized 会导致初始的筛选器修改被覆盖回默认值
         If TargetInstance IsNot Nothing Then
+            IsFilterUpdating = True
             '设置目标
             ResetFilter() '重置筛选器
             TextSearchVersion.Text = TargetInstance.Version.VanillaName
@@ -102,6 +105,7 @@ Public Class PageResource
                 TextSearchName.Text = TargetName
                 TargetName = Nothing
             End If
+            IsFilterUpdating = False
             '如果已经完成请求，则重新开始
             If IsFirstLoaded Then StartNewSearch()
             ScrollToHome()
@@ -241,13 +245,19 @@ Public Class PageResource
         Loader.LastFinishedTime = 0 '要求强制重新开始
     End Sub
 
-    '版本选择
-    '#3067：当下拉菜单展开时，程序会被 WPF 挂起，因而无法更新 Grid 布局，所以必须延迟到下拉菜单收起后才能更新
+    '版本与加载器选择
     Private Sub TextSearchVersion_TextChanged() Handles TextSearchVersion.TextChanged
-        If Not TextSearchVersion.IsDropDownOpen Then UpdateSearchLoaderVisibility()
+        If IsFilterUpdating Then Return
+        If Not TextSearchVersion.IsDropDownOpen Then CheckLoaderVersionCompatibility()
     End Sub
-    Private Sub UpdateSearchLoaderVisibility() Handles TextSearchVersion.DropDownClosed
-        If PageType = ResourceTypes.Mod AndAlso (TextSearchVersion.Text.Contains(".") OrElse TextSearchVersion.Text.Contains("w")) Then
+    Private Sub TextSearchVersion_DropDownClosed() Handles TextSearchVersion.DropDownClosed
+        CheckLoaderVersionCompatibility()
+    End Sub
+    Private Sub ComboSearchLoader_SelectionChanged() Handles ComboSearchLoader.SelectionChanged
+        CheckLoaderVersionCompatibility()
+    End Sub
+    Private Sub UpdateSearchLoaderVisibility()
+        If PageType = ResourceTypes.Mod Then
             ComboSearchLoader.Visibility = Visibility.Visible
             Grid.SetColumnSpan(TextSearchVersion, 1)
         Else
@@ -255,6 +265,35 @@ Public Class PageResource
             Grid.SetColumnSpan(TextSearchVersion, 2)
             ComboSearchLoader.SelectedIndex = 0
         End If
+    End Sub
+    Private Sub CheckLoaderVersionCompatibility()
+        If IsFilterUpdating OrElse PageType <> ResourceTypes.Mod Then Return
+        If ComboSearchLoader.SelectedItem Is Nothing Then Return
+        Dim Loader As Integer = Val(ComboSearchLoader.SelectedItem.Tag)
+        If Loader = 0 Then Return
+        Dim VersionText As String = TextSearchVersion.Text.Trim()
+        If String.IsNullOrWhiteSpace(VersionText) OrElse VersionText.StartsWithF("全部") Then Return
+        Dim VersionValue As Version = Nothing
+        If Not Version.TryParse(VersionText.Split("-"c)(0), VersionValue) Then Return
+        Dim Supported As Boolean
+        Select Case Loader
+            Case 1
+                Supported = True
+            Case 4
+                Supported = VersionValue >= New Version(1, 14)
+            Case 16
+                Supported = VersionValue >= New Version(1, 20, 1)
+            Case 2
+                Supported = VersionValue <= New Version(1, 12, 2)
+            Case Else
+                Supported = True
+        End Select
+        If Supported Then Return
+        IsFilterUpdating = True
+        TextSearchVersion.Text = "全部 (也可自行输入)"
+        TextSearchVersion.SelectedIndex = 0
+        IsFilterUpdating = False
+        Hint($"Minecraft {VersionText} 不支持所选加载器，已切换为全部版本。", HintType.Blue)
     End Sub
 
 #End Region

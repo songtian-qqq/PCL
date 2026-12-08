@@ -78,6 +78,11 @@ Public Class PageLinkMain
             LinkLoader.State = LoadState.Waiting
         End SyncLock
         ProcessStop()
+        RemoveHandler ModTunnel.TunnelReady, AddressOf TunnelReady
+        If LinkTunnelStarted Then
+            LinkTunnelStarted = False
+            ModTunnel.StopTunnel()
+        End If
         '页面切换
         If OldState <> LinkStates.Finished Then
             '从完成页面退出时，PageOnContentExit 结束会触发 PageEnter 事件，这会调用 UpdatePanelVisibility
@@ -327,7 +332,23 @@ Public Class PageLinkMain
             BtnFinishIp.Visibility = Visibility.Visible
             LabFinishIp.Visibility = Visibility.Visible
         End If
+        If IsServerSide AndAlso Settings.Get(Of Boolean)("LinkAutoTunnel") Then
+            RemoveHandler ModTunnel.TunnelReady, AddressOf TunnelReady
+            AddHandler ModTunnel.TunnelReady, AddressOf TunnelReady
+            LinkTunnelStarted = True
+            ModTunnel.StartTunnel(ServerPort, Settings.Get(Of String)("ToolP2PRelay"), True)
+        End If
         Update() '立即刷新
+    End Sub
+
+    Private Sub TunnelReady(Address As String)
+        If Not LinkTunnelStarted OrElse Not IsServerSide OrElse LinkState <> LinkStates.Finished Then Return
+        RunInUi(
+        Sub()
+            If Not LabFinishDesc.Text.Contains("公网地址：") Then
+                LabFinishDesc.Text &= vbCrLf & "公网地址：" & Address
+            End If
+        End Sub)
     End Sub
 
     '===============================
@@ -391,6 +412,7 @@ Public Class PageLinkMain
     ''' 服务端映射前的端口号。
     ''' </summary>
     Private ServerPort As Integer
+    Private LinkTunnelStarted As Boolean = False
     ''' <summary>
     ''' 客户端映射后的端口号。
     ''' </summary>

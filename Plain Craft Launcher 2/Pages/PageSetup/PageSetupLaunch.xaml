@@ -107,6 +107,12 @@
                     </Grid>
                 </StackPanel>
             </local:MyCard>
+            <local:MyCard Margin="0,0,0,15" Title="启动器多开">
+                <StackPanel Margin="25,40,25,20">
+                    <local:MyCheckBox Text="允许多个 PCL 实例同时运行" x:Name="CheckLaunchMultiInstance" local:SettingService.Key="UiAllowMultiInstance" ToolTip="开启后，再次启动 PCL 不会唤起已有窗口。&#xa;多开时点击关闭按钮，可以选择要关闭的 PCL 实例。" />
+                    <TextBlock Margin="0,8,0,0" Text="注意：多个实例共用同一份配置，尽量不要同时修改同一个版本的设置。" Foreground="{StaticResource ColorBrushGray3}" TextWrapping="Wrap" />
+                </StackPanel>
+            </local:MyCard>
             <local:MyCard Margin="0,0,0,15" Title="内存分配">
                 <StackPanel Margin="25,40,25,15">
                     <Grid Margin="0,0,0,3">

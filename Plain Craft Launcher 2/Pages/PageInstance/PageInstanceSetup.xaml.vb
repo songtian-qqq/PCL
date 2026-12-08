@@ -56,6 +56,7 @@ Public Class PageInstanceSetup
             ComboServerLogin.SelectedIndex = Settings.Get(Of Integer)("VersionServerLogin", Instance:=PageInstanceLeft.Instance)
             ComboServerLoginLast = ComboServerLogin.SelectedIndex
             UpdateServerLoginUI()
+            CardP2P.Visibility = If(PageInstanceLeft.Instance IsNot Nothing AndAlso PageInstanceLeft.Instance.IsServer, Visibility.Visible, Visibility.Collapsed)
 
             '高级设置
             If Settings.Get(Of Integer)("VersionAdvanceAssets", Instance:=PageInstanceLeft.Instance) = 2 Then

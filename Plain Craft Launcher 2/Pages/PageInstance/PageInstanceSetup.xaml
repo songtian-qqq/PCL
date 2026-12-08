@@ -219,6 +219,20 @@
                     <local:MyButton x:Name="BtnServerAuthLittle" Height="35" MinWidth="150" Margin="0,12,0,0" Text="设置为 LittleSkin" HorizontalAlignment="Left" ColorType="Highlight" />
                 </StackPanel>
             </local:MyCard>
+            <local:MyCard x:Name="CardP2P" Margin="0,0,0,15" Title="联机与内网穿透">
+                <StackPanel Margin="25,40,25,20">
+                    <local:MyCheckBox Text="启动服务端后自动开启内网穿透" x:Name="CheckServerP2P" local:SettingService.Key="VersionServerP2P" ToolTip="服务端启动后，PCL 会自动把 server.properties 中的端口映射到公网，并弹出地址。" />
+                    <Grid Margin="0,14,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" SharedSizeGroup="Name" />
+                            <ColumnDefinition Width="1*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock VerticalAlignment="Center" Text="中继地址" Margin="0,0,18,0" />
+                        <local:MyTextBox x:Name="TextServerP2PRelay" Grid.Column="1" local:SettingService.Key="VersionServerP2PRelay" HintText="bore.pub，也可以填写自建 bore 服务端" />
+                    </Grid>
+                    <TextBlock Margin="0,10,0,0" Text="需要服务端已允许外部连接，并且本机防火墙放行对应端口。" Foreground="{StaticResource ColorBrushGray3}" TextWrapping="Wrap" />
+                </StackPanel>
+            </local:MyCard>
             <local:MyCard x:Name="CardAdvance" Margin="0,0,0,15" Title="高级选项" IsSwapped="True" CanSwap="True">
                 <Grid Margin="25,40,25,15">
                     <Grid.ColumnDefinitions>

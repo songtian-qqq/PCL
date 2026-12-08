@@ -633,6 +633,7 @@ Public Class FormMain
     Private Shared IsLogShown As Boolean = False
     Public Shared Sub EndProgramForce(Optional ReturnCode As ProcessReturnValues = ProcessReturnValues.Success)
         On Error Resume Next
+        ModTunnel.StopTunnel()
         IsProgramEnding = True
         AniControlEnabled += 1
         If IsUpdateWaitingRestart Then UpdateRestart(False)
@@ -652,8 +653,48 @@ Public Class FormMain
         Process.GetCurrentProcess.Kill()
     End Sub
     Private Sub BtnTitleClose_Click(sender As Object, e As RoutedEventArgs) Handles BtnTitleClose.Click
+        If Settings.Get(Of Boolean)("UiAllowMultiInstance") AndAlso ShowCloseProcessChooser() Then Return
         EndProgram(True)
     End Sub
+
+    Private Function ShowCloseProcessChooser() As Boolean
+        Try
+            Dim CurrentProcess = Process.GetCurrentProcess()
+            Dim Processes = Process.GetProcesses().
+                Where(Function(Item)
+                          Try
+                              Item.Refresh()
+                              Return Item.Id <> 0 AndAlso
+                                  (Item.ProcessName = CurrentProcess.ProcessName OrElse
+                                   Item.MainWindowTitle.StartsWithF("Plain Craft Launcher"))
+                          Catch
+                              Return False
+                          End Try
+                      End Function).
+                OrderBy(Function(Item) Item.Id).ToList()
+            If Processes.Count <= 1 Then Return False
+            Dim Options As New List(Of IMyRadio)
+            For Each Item As Process In Processes
+                Dim Title As String = If(String.IsNullOrWhiteSpace(Item.MainWindowTitle), "Plain Craft Launcher", Item.MainWindowTitle)
+                Options.Add(New MyRadioBox With {
+                    .Text = $"{Title}  (PID {Item.Id})" & If(Item.Id = CurrentProcess.Id, "  当前", "")
+                })
+            Next
+            Dim Selected = MyMsgBoxSelect(Options, "选择要关闭的 PCL 实例", "关闭", "取消")
+            If Selected Is Nothing Then Return True
+            Dim Target = Processes(Selected.Value)
+            If Target.Id = CurrentProcess.Id Then Return False
+            If Target.CloseMainWindow() Then
+                Hint("已请求关闭 PID " & Target.Id & "。", HintType.Green)
+            Else
+                Hint("无法关闭该实例，请手动处理。", HintType.Red)
+            End If
+            Return True
+        Catch ex As Exception
+            Logger.Warn(ex, "选择要关闭的 PCL 实例失败")
+            Return False
+        End Try
+    End Function
 
     '移动
     Private Sub FormDragMove(sender As Object, e As MouseButtonEventArgs) Handles PanTitle.MouseLeftButtonDown, PanMsg.MouseLeftButtonDown

@@ -168,6 +168,9 @@ Public Class Settings
         New Setting("UiHiddenOtherVote", False, OnChanged:=AddressOf PageSetupUI.HiddenRefresh),
         New Setting("UiHiddenOtherAbout", False, OnChanged:=AddressOf PageSetupUI.HiddenRefresh),
         New Setting("UiHiddenOtherTest", False, OnChanged:=AddressOf PageSetupUI.HiddenRefresh),
+        New Setting("UiAllowMultiInstance", False),
+        New Setting("LinkAutoTunnel", True),
+        New Setting("ToolP2PRelay", "bore.pub"),
         New Setting("VersionAdvanceJvm", "", Source:=Sources.Instance),
         New Setting("VersionAdvanceGame", "", Source:=Sources.Instance),
         New Setting("VersionAdvanceAssets", 0, Source:=Sources.Instance),
@@ -193,7 +196,9 @@ Public Class Settings
         New Setting("VersionServerNide", "", Source:=Sources.Instance),
         New Setting("VersionServerAuthRegister", "", Source:=Sources.Instance),
         New Setting("VersionServerAuthName", "", Source:=Sources.Instance),
-        New Setting("VersionServerAuthServer", "", Source:=Sources.Instance)
+        New Setting("VersionServerAuthServer", "", Source:=Sources.Instance),
+        New Setting("VersionServerP2P", False, Source:=Sources.Instance),
+        New Setting("VersionServerP2PRelay", "bore.pub", Source:=Sources.Instance)
     }).ToDictionary(Function(e) e.Key)
 
     ''' <summary>
@@ -323,10 +328,7 @@ Public Class Settings
         Dim Value = Entry.GetCache(Instance)
         If Value IsNot Nothing Then Return Value
         '对部分设置强制赋值
-        Static ForcedSettings As New Dictionary(Of String, Object) From {
-            {"UiHiddenPageLink", True},
-            {"UiHiddenSetupLink", True}
-        }
+        Static ForcedSettings As New Dictionary(Of String, Object) From {}
         Dim ForcedSetting As Object = Nothing
         If ForcedSettings.TryGetValue(Key, ForcedSetting) Then
             Entry.Set(ForcedSetting, Instance)

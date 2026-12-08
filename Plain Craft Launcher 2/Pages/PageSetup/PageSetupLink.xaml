@@ -23,6 +23,7 @@
                             <local:MyComboBoxItem Content="优先低延迟" ToolTip="如果使用中转节点能降低延迟，就不进行直连。&#xa;不过，这会增加社区节点的负载……" />
                         </local:MyComboBox>
                     </Grid>
+                    <local:MyCheckBox Margin="0,14,0,0" Text="创建房间后自动开启公网穿透" local:SettingService.Key="LinkAutoTunnel" ToolTip="使用 bore 中继为局域网端口生成公网地址。&#xa;如果默认中继不可用，可以在 更多 → 百宝箱 中填写自建的中继地址。" />
                 </StackPanel>
             </local:MyCard>
             <local:MyCard Margin="0,0,0,15" Title="高级设置" IsSwapped="True" CanSwap="True">
