@@ -1,11 +1,16 @@
 Public Enum McServerType
     Vanilla
     Paper
+    Fabric
+    Forge
+    NeoForge
+    Quilt
 End Enum
 
 Public Class McServerInfo
     Public ServerType As McServerType = McServerType.Vanilla
     Public VanillaName As String = ""
+    Public LoaderVersion As String = ""
     Public Build As Integer = 0
     Public Jar As String = "server.jar"
     Public Url As String = ""
@@ -16,8 +21,18 @@ Public Class McServerInfo
         Dim Result As New McServerInfo
         Try
             If Json IsNot Nothing Then
-                If Json("ServerType") IsNot Nothing Then Result.ServerType = If(Json("ServerType").ToString().Equals("Paper", StringComparison.OrdinalIgnoreCase), McServerType.Paper, McServerType.Vanilla)
+                If Json("ServerType") IsNot Nothing Then
+                    Select Case Json("ServerType").ToString()
+                        Case "Paper", "paper" : Result.ServerType = McServerType.Paper
+                        Case "Fabric", "fabric" : Result.ServerType = McServerType.Fabric
+                        Case "Forge", "forge" : Result.ServerType = McServerType.Forge
+                        Case "NeoForge", "neoforge" : Result.ServerType = McServerType.NeoForge
+                        Case "Quilt", "quilt" : Result.ServerType = McServerType.Quilt
+                        Case Else : Result.ServerType = McServerType.Vanilla
+                    End Select
+                End If
                 If Json("VanillaName") IsNot Nothing Then Result.VanillaName = Json("VanillaName").ToString()
+                If Json("LoaderVersion") IsNot Nothing Then Result.LoaderVersion = Json("LoaderVersion").ToString()
                 If Json("Build") IsNot Nothing Then Result.Build = CInt(Val(Json("Build").ToString()))
                 If Json("Jar") IsNot Nothing Then Result.Jar = Json("Jar").ToString()
                 If Json("Url") IsNot Nothing Then Result.Url = Json("Url").ToString()
@@ -36,6 +51,7 @@ Public Class McServerInfo
         Return New JObject From {
             {"ServerType", ServerType.ToString()},
             {"VanillaName", VanillaName},
+            {"LoaderVersion", LoaderVersion},
             {"Build", Build},
             {"Jar", Jar},
             {"Url", Url},
@@ -48,6 +64,14 @@ Public Class McServerInfo
         Select Case ServerType
             Case McServerType.Paper
                 Return "服务端 · Paper " & VanillaName & If(Build > 0, " · Build " & Build, "")
+            Case McServerType.Fabric
+                Return "服务端 · Fabric " & VanillaName & If(LoaderVersion = "", "", " · " & LoaderVersion)
+            Case McServerType.Forge
+                Return "服务端 · Forge " & VanillaName & If(LoaderVersion = "", "", " · " & LoaderVersion)
+            Case McServerType.NeoForge
+                Return "服务端 · NeoForge " & VanillaName & If(LoaderVersion = "", "", " · " & LoaderVersion)
+            Case McServerType.Quilt
+                Return "服务端 · Quilt " & VanillaName & If(LoaderVersion = "", "", " · " & LoaderVersion)
             Case Else
                 Return "服务端 · 原版 " & VanillaName
         End Select
@@ -73,6 +97,37 @@ Public Module ModServer
 
     Public Function McServerIsInstance(VersionFolder As String) As Boolean
         Return FileUtils.Exists(VersionFolder & McServerMetaPath)
+    End Function
+
+    Public Function McServerTypeName(ServerType As McServerType) As String
+        Select Case ServerType
+            Case McServerType.Paper : Return "Paper"
+            Case McServerType.Fabric : Return "Fabric"
+            Case McServerType.Forge : Return "Forge"
+            Case McServerType.NeoForge : Return "NeoForge"
+            Case McServerType.Quilt : Return "Quilt"
+            Case Else : Return "原版"
+        End Select
+    End Function
+
+    Public Function McServerTypeSuffix(ServerType As McServerType) As String
+        Select Case ServerType
+            Case McServerType.Paper : Return "-Paper"
+            Case McServerType.Fabric : Return "-Fabric"
+            Case McServerType.Forge : Return "-Forge"
+            Case McServerType.NeoForge : Return "-NeoForge"
+            Case McServerType.Quilt : Return "-Quilt"
+            Case Else : Return "-Vanilla"
+        End Select
+    End Function
+
+    Public Function McServerIsInstallerType(ServerType As McServerType) As Boolean
+        Return ServerType = McServerType.Fabric OrElse ServerType = McServerType.Forge OrElse
+               ServerType = McServerType.NeoForge OrElse ServerType = McServerType.Quilt
+    End Function
+
+    Public Function McServerIsJarType(ServerType As McServerType) As Boolean
+        Return ServerType = McServerType.Vanilla OrElse ServerType = McServerType.Paper
     End Function
 
 #Region "下载源解析"
@@ -112,6 +167,144 @@ Public Module ModServer
         Throw New Exception("Paper 没有为 Minecraft " & VanillaName & " 提供稳定构建")
     End Function
 
+    Public Function McServerFabricResolve(VanillaName As String) As (Loader As String, Url As String)
+        Dim LoaderList As JArray
+        Try
+            LoaderList = CType(NetRequestByLoader($"https://meta.fabricmc.net/v2/versions/loader/{VanillaName}", IsJson:=True, SimulateBrowserHeaders:=True).DeserializeJson(), JArray)
+        Catch ex As Exception
+            Throw New Exception("获取 Fabric 加载器列表失败：" & ex.GetDisplay(False), ex)
+        End Try
+        If LoaderList Is Nothing OrElse Not LoaderList.Any() Then Throw New Exception("Fabric 没有为 Minecraft " & VanillaName & " 提供加载器")
+        Dim LoaderVersion As String = ""
+        For Each Token As JObject In LoaderList
+            If Token("loader")?("stable")?.ToObject(Of Boolean)() Then
+                LoaderVersion = Token("loader")("version").ToString()
+                Exit For
+            End If
+        Next
+        If String.IsNullOrWhiteSpace(LoaderVersion) Then LoaderVersion = LoaderList(0)("loader")("version").ToString()
+        Dim InstallerList As JArray
+        Try
+            InstallerList = CType(NetRequestByLoader("https://meta.fabricmc.net/v2/versions/installer", IsJson:=True, SimulateBrowserHeaders:=True).DeserializeJson(), JArray)
+        Catch ex As Exception
+            Throw New Exception("获取 Fabric 安装器列表失败：" & ex.GetDisplay(False), ex)
+        End Try
+        If InstallerList Is Nothing OrElse Not InstallerList.Any() Then Throw New Exception("Fabric 没有可用的安装器")
+        Dim InstallerVersion As String = ""
+        For Each Token As JObject In InstallerList
+            If Token("stable")?.ToObject(Of Boolean)() Then
+                InstallerVersion = Token("version").ToString()
+                Exit For
+            End If
+        Next
+        If String.IsNullOrWhiteSpace(InstallerVersion) Then InstallerVersion = InstallerList(0)("version").ToString()
+        Return (LoaderVersion, $"https://maven.fabricmc.net/net/fabricmc/fabric-installer/{InstallerVersion}/fabric-installer-{InstallerVersion}.jar")
+    End Function
+
+    Public Function McServerQuiltResolve(VanillaName As String) As (Loader As String, Url As String)
+        Dim LoaderList As JArray
+        Try
+            LoaderList = CType(NetRequestByLoader($"https://meta.quiltmc.org/v3/versions/loader/{VanillaName}", IsJson:=True, SimulateBrowserHeaders:=True).DeserializeJson(), JArray)
+        Catch ex As Exception
+            Throw New Exception("获取 Quilt 加载器列表失败：" & ex.GetDisplay(False), ex)
+        End Try
+        If LoaderList Is Nothing OrElse Not LoaderList.Any() Then Throw New Exception("Quilt 没有为 Minecraft " & VanillaName & " 提供加载器")
+        Dim LoaderVersion As String = LoaderList(0)("loader")("version").ToString()
+        Dim InstallerList As JArray
+        Try
+            InstallerList = CType(NetRequestByLoader("https://meta.quiltmc.org/v3/versions/installer", IsJson:=True, SimulateBrowserHeaders:=True).DeserializeJson(), JArray)
+        Catch ex As Exception
+            Throw New Exception("获取 Quilt 安装器列表失败：" & ex.GetDisplay(False), ex)
+        End Try
+        If InstallerList Is Nothing OrElse Not InstallerList.Any() Then Throw New Exception("Quilt 没有可用的安装器")
+        Dim InstallerUrl As String = ""
+        If InstallerList(0)("url") IsNot Nothing Then
+            InstallerUrl = InstallerList(0)("url").ToString()
+        Else
+            Dim InstallerVersion As String = InstallerList(0)("version").ToString()
+            InstallerUrl = $"https://maven.quiltmc.org/repository/release/org/quiltmc/quilt-installer/{InstallerVersion}/quilt-installer-{InstallerVersion}.jar"
+        End If
+        Return (LoaderVersion, InstallerUrl)
+    End Function
+
+    Public Function McServerForgeResolve(VanillaName As String) As (Loader As String, Url As String)
+        Dim Metadata As String = ""
+        Dim BaseUrl As String = "https://maven.minecraftforge.net"
+        Try
+            Metadata = NetRequestByLoader("https://maven.minecraftforge.net/net/minecraftforge/forge/maven-metadata.xml", SimulateBrowserHeaders:=True)
+        Catch ex As Exception
+            Logger.Warn(ex, "官方 Forge 版本列表获取失败，尝试 BMCLAPI 镜像")
+            Try
+                Metadata = NetRequestByLoader("https://bmclapi2.bangbang93.com/maven/net/minecraftforge/forge/maven-metadata.xml", SimulateBrowserHeaders:=True)
+                BaseUrl = "https://bmclapi2.bangbang93.com/maven"
+            Catch ex2 As Exception
+                Throw New Exception("获取 Forge 版本列表失败：" & ex2.GetDisplay(False), ex2)
+            End Try
+        End Try
+        Dim Best As Version = Nothing
+        Dim BestText As String = ""
+        For Each Node In System.Xml.Linq.XDocument.Parse(Metadata).Descendants("version")
+            Dim VersionText As String = Node.Value.Trim()
+            If Not VersionText.StartsWithF(VanillaName & "-", True) Then Continue For
+            Dim LoaderText As String = VersionText.Substring(VanillaName.Length + 1)
+            Dim LoaderVersion As Version = Nothing
+            Try
+                LoaderVersion = New Version(LoaderText.BeforeFirst("-"))
+            Catch
+                Continue For
+            End Try
+            If Best Is Nothing OrElse LoaderVersion > Best Then
+                Best = LoaderVersion
+                BestText = LoaderText
+            End If
+        Next
+        If String.IsNullOrWhiteSpace(BestText) Then Throw New Exception("Forge 没有为 Minecraft " & VanillaName & " 提供构建")
+        Return (BestText, $"{BaseUrl}/net/minecraftforge/forge/{VanillaName}-{BestText}/forge-{VanillaName}-{BestText}-installer.jar")
+    End Function
+
+    Public Function McServerNeoForgeResolve(VanillaName As String) As (Loader As String, Url As String)
+        Dim PackageName As String = If(VanillaName = "1.20.1", "forge", "neoforge")
+        Dim ApiUrl As String = $"https://maven.neoforged.net/api/maven/versions/releases/net/neoforged/{PackageName}"
+        Dim BaseUrl As String = "https://maven.neoforged.net/releases"
+        Dim VersionTexts As New List(Of String)
+        Try
+            Dim Json = CType(NetRequestByLoader(ApiUrl, IsJson:=True, SimulateBrowserHeaders:=True).DeserializeJson(), JObject)
+            If Json Is Nothing OrElse Json("versions") Is Nothing Then Throw New Exception("版本列表格式异常")
+            For Each Token In Json("versions")
+                VersionTexts.Add(Token.ToString())
+            Next
+        Catch ex As Exception
+            Logger.Warn(ex, "官方 NeoForge 版本列表获取失败，尝试 BMCLAPI 镜像")
+            Try
+                Dim Metadata = NetRequestByLoader($"https://bmclapi2.bangbang93.com/maven/net/neoforged/{PackageName}/maven-metadata.xml", SimulateBrowserHeaders:=True)
+                For Each Node In System.Xml.Linq.XDocument.Parse(Metadata).Descendants("version")
+                    VersionTexts.Add(Node.Value.Trim())
+                Next
+                BaseUrl = "https://bmclapi2.bangbang93.com/maven"
+            Catch ex2 As Exception
+                Throw New Exception("获取 NeoForge 版本列表失败：" & ex2.GetDisplay(False), ex2)
+            End Try
+        End Try
+        If Not VersionTexts.Any() Then Throw New Exception("NeoForge 版本列表为空")
+        Dim Best As Version = Nothing
+        Dim BestEntry As DlNeoForgeListEntry = Nothing
+        For Each VersionText In VersionTexts
+            Dim Entry As DlNeoForgeListEntry
+            Try
+                Entry = New DlNeoForgeListEntry(VersionText)
+            Catch
+                Continue For
+            End Try
+            If Entry.Inherit <> VanillaName Then Continue For
+            If Best Is Nothing OrElse Entry.Version > Best Then
+                Best = Entry.Version
+                BestEntry = Entry
+            End If
+        Next
+        If BestEntry Is Nothing Then Throw New Exception("NeoForge 没有为 Minecraft " & VanillaName & " 提供构建")
+        Return (BestEntry.VersionName, $"{BaseUrl}/net/neoforged/{PackageName}/{BestEntry.ApiName}/{PackageName}-{BestEntry.ApiName}-installer.jar")
+    End Function
+
 #End Region
 
 #Region "写入文件"
@@ -145,10 +338,16 @@ Public Module ModServer
             End If
             Dim TypeChoice = MyMsgBoxSelect(New List(Of IMyRadio) From {
                 New MyRadioBox With {.Text = "原版（Vanilla）"},
-                New MyRadioBox With {.Text = "Paper（支持插件）"}
+                New MyRadioBox With {.Text = "Paper（支持插件）"},
+                New MyRadioBox With {.Text = "Fabric"},
+                New MyRadioBox With {.Text = "Forge"},
+                New MyRadioBox With {.Text = "NeoForge"},
+                New MyRadioBox With {.Text = "Quilt"}
             }, "选择服务端类型")
             If TypeChoice Is Nothing Then Return
-            Dim ServerType As McServerType = If(TypeChoice = 1, McServerType.Paper, McServerType.Vanilla)
+            Dim Types = {McServerType.Vanilla, McServerType.Paper, McServerType.Fabric,
+                         McServerType.Forge, McServerType.NeoForge, McServerType.Quilt}
+            Dim ServerType As McServerType = Types(TypeChoice.Value)
             Dim DefaultVersion As String = If(PresetVersion, "")
             If String.IsNullOrWhiteSpace(DefaultVersion) Then
                 Try
@@ -159,11 +358,11 @@ Public Module ModServer
             End If
             If String.IsNullOrWhiteSpace(DefaultVersion) Then DefaultVersion = "1.21.4"
             Dim VanillaName As String = MyMsgBoxInput("输入 Minecraft 版本",
-                "将下载对应版本的" & If(ServerType = McServerType.Paper, " Paper ", "原版") & "服务端，例如 1.21.4。", DefaultVersion,
+                "将下载对应版本的" & McServerTypeName(ServerType) & "服务端，例如 1.21.4。", DefaultVersion,
                 New ObjectModel.Collection(Of Validate) From {New ValidateNullOrWhiteSpace})
             If String.IsNullOrWhiteSpace(VanillaName) Then Return
             VanillaName = VanillaName.Trim()
-            Dim DefaultName As String = If(String.IsNullOrWhiteSpace(PresetName), VanillaName & If(ServerType = McServerType.Paper, "-Paper", "-Vanilla"), PresetName)
+            Dim DefaultName As String = If(String.IsNullOrWhiteSpace(PresetName), VanillaName & McServerTypeSuffix(ServerType), PresetName)
             Dim InstanceName As String = MyMsgBoxInput("输入服务端名称",
                 "名称同时用作版本文件夹名，不能与已有版本重复。", DefaultName,
                 New ObjectModel.Collection(Of Validate) From {New ValidateNullOrWhiteSpace, New ValidateLength(1, 30), New ValidateExcept({">", "<", "|", "\", "/", ":", "*", "?", """"})})
@@ -182,9 +381,10 @@ Public Module ModServer
 
     Public Sub McServerInstallStart(VersionFolder As String, ServerType As McServerType, VanillaName As String)
         Dim Loaders As New List(Of LoaderBase)
+        Dim Info As McServerInfo = Nothing
         Loaders.Add(New LoaderTask(Of String, List(Of NetFile))("解析服务端下载地址",
             Sub(Task As LoaderTask(Of String, List(Of NetFile)))
-                Dim Info As New McServerInfo With {.ServerType = ServerType, .VanillaName = VanillaName}
+                Info = New McServerInfo With {.ServerType = ServerType, .VanillaName = VanillaName}
                 Dim Checker As New FileChecker With {.MinSize = 1024}
                 Select Case ServerType
                     Case McServerType.Paper
@@ -193,6 +393,30 @@ Public Module ModServer
                         Info.Url = Result.Url
                         Info.Sha1 = Result.Hash
                         Checker.Hash = Result.Hash
+                    Case McServerType.Fabric
+                        Dim Result = McServerFabricResolve(VanillaName)
+                        Info.LoaderVersion = Result.Loader
+                        Info.Url = Result.Url
+                        Info.Jar = "fabric-server-launch.jar"
+                        Checker.MinSize = 64 * 1024
+                    Case McServerType.Forge
+                        Dim Result = McServerForgeResolve(VanillaName)
+                        Info.LoaderVersion = Result.Loader
+                        Info.Url = Result.Url
+                        Info.Jar = "run.bat"
+                        Checker.MinSize = 64 * 1024
+                    Case McServerType.NeoForge
+                        Dim Result = McServerNeoForgeResolve(VanillaName)
+                        Info.LoaderVersion = Result.Loader
+                        Info.Url = Result.Url
+                        Info.Jar = "run.bat"
+                        Checker.MinSize = 64 * 1024
+                    Case McServerType.Quilt
+                        Dim Result = McServerQuiltResolve(VanillaName)
+                        Info.LoaderVersion = Result.Loader
+                        Info.Url = Result.Url
+                        Info.Jar = "quilt-server-launch.jar"
+                        Checker.MinSize = 64 * 1024
                     Case Else
                         Dim Result = McServerVanillaResolve(VanillaName)
                         Info.Url = Result.Url
@@ -201,15 +425,80 @@ Public Module ModServer
                         If Result.Size > 0 Then Checker.ActualSize = Result.Size
                 End Select
                 McServerWriteDefaultFiles(VersionFolder, Info)
-                Dim Urls As IEnumerable(Of String) = If(ServerType = McServerType.Paper, New String() {Info.Url}, DlSourceLauncherOrMetaGet(Info.Url).ToArray())
-                Task.Output = New List(Of NetFile) From {New NetFile(Urls, VersionFolder & Info.Jar, Checker)}
+                Dim DownloadPath As String = If(McServerIsInstallerType(ServerType), VersionFolder & "PCL\installer.jar", VersionFolder & Info.Jar)
+                Dim Urls As IEnumerable(Of String) = If(ServerType = McServerType.Vanilla, DlSourceLauncherOrMetaGet(Info.Url).ToArray(), New String() {Info.Url})
+                Task.Output = New List(Of NetFile) From {New NetFile(Urls, DownloadPath, Checker)}
             End Sub) With {.ProgressWeight = 1})
         Loaders.Add(New LoaderDownload("下载服务端文件", New List(Of NetFile)) With {.ProgressWeight = 5})
-        Dim Loader As New LoaderCombo(Of String)("安装 Minecraft " & VanillaName & " 服务端", Loaders) With {.OnStateChanged = AddressOf McInstallState}
+        If McServerIsInstallerType(ServerType) Then
+            Loaders.Add(New LoaderTask(Of String, String)("安装 " & McServerTypeName(ServerType) & " 服务端",
+                Sub(Task As LoaderTask(Of String, String))
+                    McServerRunInstaller(VersionFolder, VersionFolder & "PCL\installer.jar", Info, Task)
+                End Sub) With {.ProgressWeight = 8})
+        End If
+        Dim Loader As New LoaderCombo(Of String)("安装 Minecraft " & VanillaName & " " & McServerTypeName(ServerType) & " 服务端", Loaders) With {.OnStateChanged = AddressOf McInstallState}
         Loader.Start(VersionFolder)
         LoaderTaskbarAdd(Loader)
         FrmMain?.BtnExtraDownload?.ShowRefresh()
         FrmMain?.BtnExtraDownload?.Ribble()
+    End Sub
+
+    Private Sub McServerRunInstaller(VersionFolder As String, InstallerPath As String, Info As McServerInfo, Task As LoaderTask(Of String, String))
+        Try
+            If Info Is Nothing Then Throw New Exception("服务端信息为空")
+            Dim Instance As New McInstance(VersionFolder)
+            Dim Java = SelectOrDownloadJava(Instance, True, Task.CreateCancellationToken, Task.CreateSyncProgressProvider(0, 0.2))
+            If Java Is Nothing Then Throw New OperationCanceledException
+            Dim Arguments As String
+            Select Case Info.ServerType
+                Case McServerType.Fabric
+                    Arguments = $"-jar ""{InstallerPath}"" server -mcversion {Info.VanillaName} -loader {Info.LoaderVersion} -downloadMinecraft"
+                Case McServerType.Quilt
+                    Arguments = $"-jar ""{InstallerPath}"" install server {Info.VanillaName} {Info.LoaderVersion} --install-dir=""{PathUtils.RemoveSlashSuffix(VersionFolder)}"" --download-server"
+                Case Else
+                    Arguments = $"-jar ""{InstallerPath}"" --installServer"
+            End Select
+            Dim StartInfo As New ProcessStartInfo With {
+                .FileName = Java.JavaExePath,
+                .Arguments = Arguments,
+                .WorkingDirectory = VersionFolder,
+                .UseShellExecute = False,
+                .CreateNoWindow = True
+            }
+            Logger.Info($"开始运行 {Info.ServerType} 服务端安装器：{InstallerPath}")
+            Using P As Process = StartProcess(StartInfo)
+                P.WaitForExit()
+                If P.ExitCode <> 0 Then Throw New Exception(McServerTypeName(Info.ServerType) & " 安装器退出码为 " & P.ExitCode)
+            End Using
+            Task.Progress = 0.9
+            Select Case Info.ServerType
+                Case McServerType.Fabric
+                    Info.Jar = "fabric-server-launch.jar"
+                    If Not FileUtils.Exists(VersionFolder & Info.Jar) Then Throw New Exception("Fabric 安装器没有生成 fabric-server-launch.jar")
+                Case McServerType.Quilt
+                    Info.Jar = "quilt-server-launch.jar"
+                    If Not FileUtils.Exists(VersionFolder & Info.Jar) Then Throw New Exception("Quilt 安装器没有生成 quilt-server-launch.jar")
+                Case Else
+                    Dim RunBat As String = VersionFolder & "run.bat"
+                    If Not FileUtils.Exists(RunBat) Then
+                        Dim BatFiles = DirectoryUtils.EnumerateFiles(VersionFolder, searchPattern:="*.bat").ToList()
+                        If BatFiles.Any() Then RunBat = BatFiles(0) Else Throw New Exception("安装器没有生成 run.bat，无法启动服务端")
+                    End If
+                    Info.Jar = PathUtils.GetLastPart(RunBat)
+                    If Not FileUtils.Exists(VersionFolder & "user_jvm_args.txt") Then
+                        FileUtils.Write(VersionFolder & "user_jvm_args.txt", "-Xmx" & Info.RamMb & "M")
+                    End If
+            End Select
+            McServerWriteDefaultFiles(VersionFolder, Info)
+            Try
+                FileUtils.Delete(InstallerPath)
+            Catch ex As Exception
+                Logger.Warn(ex, "清理服务端安装器失败")
+            End Try
+            Task.Output = "OK"
+        Catch ex As Exception
+            Throw New Exception("安装 " & If(Info Is Nothing, "服务端", McServerTypeName(Info.ServerType)) & " 服务端失败", ex)
+        End Try
     End Sub
 
 #End Region
@@ -232,6 +521,11 @@ Public Module ModServer
             Sub()
                 Try
                     Dim Info = Instance.ServerInfo
+                    If Info.ServerType = McServerType.Fabric OrElse Info.ServerType = McServerType.Forge OrElse
+                       Info.ServerType = McServerType.NeoForge OrElse Info.ServerType = McServerType.Quilt Then
+                        Hint("该服务端类型暂不支持自动更新，请重新下载服务端。", HintType.Blue)
+                        Return
+                    End If
                     Dim JarPath As String = Instance.PathVersion & Info.Jar
                     Dim NewInfo As New McServerInfo With {.ServerType = Info.ServerType, .VanillaName = Info.VanillaName, .Jar = Info.Jar, .RamMb = Info.RamMb}
                     Dim Checker As New FileChecker With {.MinSize = 1024}
@@ -272,7 +566,7 @@ Public Module ModServer
         Dim Loaders As New List(Of LoaderBase)
         Loaders.Add(New LoaderTask(Of String, List(Of NetFile))("准备更新服务端",
             Sub(Task As LoaderTask(Of String, List(Of NetFile)))
-                Dim Urls As IEnumerable(Of String) = If(Info.ServerType = McServerType.Paper, New String() {Info.Url}, DlSourceLauncherOrMetaGet(Info.Url).ToArray())
+                Dim Urls As IEnumerable(Of String) = If(Info.ServerType = McServerType.Vanilla, DlSourceLauncherOrMetaGet(Info.Url).ToArray(), New String() {Info.Url})
                 Task.Output = New List(Of NetFile) From {New NetFile(Urls, Instance.PathVersion & Info.Jar & ".new", Checker)}
             End Sub) With {.ProgressWeight = 0.5})
         Loaders.Add(New LoaderDownload("下载服务端更新", New List(Of NetFile)) With {.ProgressWeight = 5})
@@ -338,7 +632,7 @@ Public Module ModServer
                     Dim Info = Instance.ServerInfo
                     Dim JarPath As String = Instance.PathVersion & Info.Jar
                     If Not FileUtils.Exists(JarPath) Then
-                        Hint("服务端 JAR 文件不存在，请重新下载服务端！", HintType.Red)
+                        Hint("服务端启动文件不存在，请重新下载服务端！", HintType.Red)
                         Return
                     End If
                     McServerWriteDefaultFiles(Instance.PathVersion, Info)
@@ -348,7 +642,13 @@ Public Module ModServer
                     Bat.AppendLine("@echo off")
                     Bat.AppendLine("title " & Instance.Name & " 服务端")
                     Bat.AppendLine("cd /d """ & Instance.PathVersion & """")
-                    Bat.AppendLine("""" & SelectedJava.JavaExePath & """ -Xms" & Math.Max(256, RamMb \ 2) & "M -Xmx" & RamMb & "M -XX:+UseG1GC -Dfile.encoding=UTF-8 -jar """ & Info.Jar & """ nogui")
+                    If Info.Jar.EndsWithF(".bat", True) Then
+                        Bat.AppendLine("set ""JAVA_HOME=" & SelectedJava.Folder & """")
+                        Bat.AppendLine("set ""PATH=" & SelectedJava.Folder & "\bin;%PATH%""")
+                        Bat.AppendLine("call """ & Info.Jar & """ nogui")
+                    Else
+                        Bat.AppendLine("""" & SelectedJava.JavaExePath & """ -Xms" & Math.Max(256, RamMb \ 2) & "M -Xmx" & RamMb & "M -XX:+UseG1GC -Dfile.encoding=UTF-8 -jar """ & Info.Jar & """ nogui")
+                    End If
                     Bat.AppendLine("echo.")
                     Bat.AppendLine("echo 服务端已停止，按任意键关闭窗口。")
                     Bat.AppendLine("pause >nul")

@@ -63,8 +63,19 @@ Public Class PageDownloadServer
                 Hint("请输入 Minecraft 版本！", HintType.Red)
                 Return
             End If
-            Dim Type As McServerType = If(ItemPaper.Checked, McServerType.Paper, McServerType.Vanilla)
-            Dim Suffix As String = If(Type = McServerType.Paper, "-Paper", "-Vanilla")
+            Dim Type As McServerType = McServerType.Vanilla
+            If ItemPaper.Checked Then
+                Type = McServerType.Paper
+            ElseIf ItemFabric.Checked Then
+                Type = McServerType.Fabric
+            ElseIf ItemForge.Checked Then
+                Type = McServerType.Forge
+            ElseIf ItemNeoForge.Checked Then
+                Type = McServerType.NeoForge
+            ElseIf ItemQuilt.Checked Then
+                Type = McServerType.Quilt
+            End If
+            Dim Suffix As String = McServerTypeSuffix(Type)
             Dim InstanceName As String = VersionName & Suffix
             Dim VersionFolder As String = McFolderSelected & "versions\" & InstanceName & "\"
             Dim Index As Integer = 2
